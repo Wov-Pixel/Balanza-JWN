@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#185FA5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Balanza JWN">
+  <title>Balanza JWN</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f2f2f7; color: #1c1c1e; min-height: 100vh; }
+
+    .app { max-width: 480px; margin: 0 auto; min-height: 100vh; background: #f2f2f7; display: flex; flex-direction: column; }
+
+    /* Topbar */
+    .topbar { background: #185FA5; padding: 48px 16px 12px; color: white; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 100; }
+    .topbar-back { background: none; border: none; color: white; font-size: 22px; cursor: pointer; padding: 0 4px; display: none; }
+    .topbar h2 { font-size: 18px; font-weight: 600; color: white; flex: 1; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; background: #f87171; flex-shrink: 0; }
+
+    /* Nav */
+    .nav { display: flex; background: white; border-top: 1px solid #e5e5ea; position: sticky; bottom: 0; z-index: 100; padding-bottom: env(safe-area-inset-bottom); }
+    .nav-btn { flex: 1; padding: 10px 4px 8px; background: none; border: none; cursor: pointer; font-size: 11px; color: #8e8e93; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .nav-btn i { font-size: 22px; }
+    .nav-btn.active { color: #185FA5; }
+
+    /* Screens */
+    .screen { display: none; flex-direction: column; flex: 1; }
+    .screen.active { display: flex; flex-direction: column; flex: 1; }
+    .content { flex: 1; overflow-y: auto; padding: 16px; padding-bottom: 24px; }
+
+    /* Cards */
+    .card { background: white; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .card-title { font-size: 15px; font-weight: 600; color: #1c1c1e; margin-bottom: 3px; }
+    .card-sub { font-size: 13px; color: #8e8e93; }
+    .card-row { display: flex; justify-content: space-between; align-items: center; }
+
+    /* Metrics */
+    .metric-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .metric { background: white; border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .metric-label { font-size: 12px; color: #8e8e93; margin-bottom: 4px; }
+    .metric-value { font-size: 24px; font-weight: 600; color: #1c1c1e; }
+
+    /* Weight display */
+    .weight-display { background: white; border-radius: 16px; padding: 28px 20px; text-align: center; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 2.5px solid #e5e5ea; transition: border-color 0.3s, background 0.3s; }
+    .weight-display.ok { border-color: #34c759; background: #f0fff4; }
+    .weight-display.hi { border-color: #ff3b30; background: #fff5f5; }
+    .weight-display.lo { border-color: #ff9500; background: #fffaf0; }
+    .weight-big { font-size: 52px; font-weight: 300; color: #1c1c1e; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+    .weight-unit { font-size: 20px; font-weight: 400; color: #8e8e93; margin-left: 4px; }
+    .weight-status-label { font-size: 15px; font-weight: 600; margin-top: 8px; color: #8e8e93; }
+    .weight-status-label.ok { color: #34c759; }
+    .weight-status-label.hi { color: #ff3b30; }
+    .weight-status-label.lo { color: #ff9500; }
+
+    /* Buttons */
+    .btn { width: 100%; padding: 14px; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; border: none; margin-bottom: 10px; transition: opacity 0.15s, transform 0.1s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn:active { opacity: 0.8; transform: scale(0.98); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+    .btn-primary { background: #185FA5; color: white; }
+    .btn-success { background: #34c759; color: white; }
+    .btn-secondary { background: white; color: #1c1c1e; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .btn-danger { background: #fff5f5; color: #ff3b30; }
+
+    /* Fields */
+    .field { margin-bottom: 14px; }
+    .field label { font-size: 13px; color: #8e8e93; display: block; margin-bottom: 6px; font-weight: 500; }
+    .field input, .field select { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #e5e5ea; background: white; color: #1c1c1e; font-size: 16px; outline: none; -webkit-appearance: none; }
+    .field input:focus, .field select:focus { border-color: #185FA5; }
+
+    /* Section label */
+    .section-label { font-size: 12px; color: #8e8e93; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+
+    /* Badges */
+    .badge { font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+    .badge-ok { background: #e8faf0; color: #1a7f3c; }
+    .badge-hi { background: #fff0ef; color: #c0392b; }
+    .badge-lo { background: #fff8e7; color: #b25c00; }
+
+    /* Operator pill */
+    .op-pill { background: #e8f1fb; border-radius: 20px; padding: 7px 14px; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #185FA5; font-weight: 600; margin-bottom: 14px; }
+
+    /* Log entries */
+    .log-entry { padding: 12px 0; border-bottom: 1px solid #f2f2f7; display: flex; justify-content: space-between; align-items: center; }
+    .log-entry:last-child { border-bottom: none; }
+    .log-item { font-size: 14px; font-weight: 600; color: #1c1c1e; }
+    .log-meta { font-size: 12px; color: #8e8e93; margin-top: 2px; }
+    .log-weight { font-size: 15px; font-weight: 600; color: #1c1c1e; text-align: right; }
+
+    /* Empty state */
+    .empty { text-align: center; padding: 50px 20px; color: #8e8e93; font-size: 14px; }
+    .empty i { font-size: 44px; margin-bottom: 12px; display: block; }
+
+    /* Limits row */
+    .limits-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .limit-box { border-radius: 10px; padding: 10px 14px; text-align: center; }
+    .limit-box.hi { background: #fff0ef; }
+    .limit-box.lo { background: #fff8e7; }
+    .limit-label { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; }
+    .limit-label.hi { color: #c0392b; }
+    .limit-label.lo { color: #b25c00; }
+    .limit-val { font-size: 18px; font-weight: 600; margin-top: 2px; color: #1c1c1e; }
+
+    /* Code preview */
+    .cmd-preview { font-size: 12px; color: #8e8e93; background: #f2f2f7; padding: 10px 12px; border-radius: 8px; font-family: monospace; margin-top: 4px; word-break: break-all; display: none; }
+
+    /* Toast */
+    .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: #1c1c1e; color: white; padding: 10px 20px; border-radius: 20px; font-size: 14px; font-weight: 500; z-index: 999; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+    .toast.show { opacity: 1; }
+
+    /* Export btn */
+    .export-btn { display: flex; align-items: center; gap: 6px; background: none; border: none; color: #185FA5; font-size: 14px; font-weight: 600; cursor: pointer; padding: 4px 0; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar" id="topbar">
+    <button class="topbar-back" id="topbar-back" onclick="goBack()"><i class="ti ti-arrow-left"></i></button>
+    <h2 id="topbar-title">Balanza JWN</h2>
+    <div class="status-dot" id="status-dot"></div>
+  </div>
+
+  <!-- HOME -->
+  <div class="screen active" id="screen-home">
+    <div class="content">
+      <div id="op-area-home"></div>
+      <div class="metric-row">
+        <div class="metric">
+          <div class="metric-label">Pesajes hoy</div>
+          <div class="metric-value" id="count-today">0</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Ítem activo</div>
+          <div class="metric-value" id="active-item-label" style="font-size:15px; padding-top:4px;">—</div>
+        </div>
+      </div>
+      <div class="weight-display" id="home-weight-display">
+        <div>
+          <span class="weight-big" id="home-weight-val">—</span>
+          <span class="weight-unit" id="home-weight-unit"></span>
+        </div>
+        <div class="weight-status-label" id="home-weight-status">Sin conexión</div>
+      </div>
+      <button class="btn btn-primary" onclick="showScreen('screen-weigh')"><i class="ti ti-scale"></i> Iniciar pesaje</button>
+      <button class="btn btn-secondary" onclick="showScreen('screen-items')"><i class="ti ti-package"></i> Gestionar ítems</button>
+    </div>
+    <div class="nav">
+      <button class="nav-btn active" onclick="showScreen('screen-home')"><i class="ti ti-home"></i>Inicio</button>
+      <button class="nav-btn" onclick="showScreen('screen-items')"><i class="ti ti-package"></i>Ítems</button>
+      <button class="nav-btn" onclick="showScreen('screen-logs')"><i class="ti ti-clipboard-list"></i>Registro</button>
+      <button class="nav-btn" onclick="showScreen('screen-settings')"><i class="ti ti-settings"></i>Config</button>
+    </div>
+  </div>
+
+  <!-- WEIGH -->
+  <div class="screen" id="screen-weigh">
+    <div class="content">
+      <div id="op-area-weigh"></div>
+      <div class="field">
+        <label>Ítem a pesar</label>
+        <select id="weigh-select" onchange="selectItem(this.value)">
+          <option value="">— Selecciona un ítem —</option>
+        </select>
+      </div>
+      <div id="weigh-limits" style="display:none;">
+        <div class="limits-row">
+          <div class="limit-box hi">
+            <div class="limit-label hi">LÍMITE HI</div>
+            <div class="limit-val" id="weigh-hi-val">—</div>
+          </div>
+          <div class="limit-box lo">
+            <div class="limit-label lo">LÍMITE LO</div>
+            <div class="limit-val" id="weigh-lo-val">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="weight-display" id="weigh-weight-display">
+        <div>
+          <span class="weight-big" id="weigh-weight-val">—</span>
+          <span class="weight-unit" id="weigh-weight-unit"></span>
+        </div>
+        <div class="weight-status-label" id="weigh-weight-status">Esperando balanza...</div>
+      </div>
+      <button class="btn btn-success" id="btn-registrar" onclick="registrarPesaje()" disabled><i class="ti ti-device-floppy"></i> Registrar pesaje</button>
+      <button class="btn btn-secondary" onclick="showScreen('screen-home')">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- ITEMS -->
+  <div class="screen" id="screen-items">
+    <div class="content">
+      <button class="btn btn-primary" onclick="showScreen('screen-new-item')"><i class="ti ti-plus"></i> Nuevo ítem</button>
+      <div class="section-label">Ítems guardados</div>
+      <div id="items-list"></div>
+    </div>
+    <div class="nav">
+      <button class="nav-btn" onclick="showScreen('screen-home')"><i class="ti ti-home"></i>Inicio</button>
+      <button class="nav-btn active" onclick="showScreen('screen-items')"><i class="ti ti-package"></i>Ítems</button>
+      <button class="nav-btn" onclick="showScreen('screen-logs')"><i class="ti ti-clipboard-list"></i>Registro</button>
+      <button class="nav-btn" onclick="showScreen('screen-settings')"><i class="ti ti-settings"></i>Config</button>
+    </div>
+  </div>
+
+  <!-- NEW ITEM -->
+  <div class="screen" id="screen-new-item">
+    <div class="content">
+      <div class="field">
+        <label>Nombre del ítem (máx. 12 caracteres)</label>
+        <input type="text" id="ni-name" maxlength="12" placeholder="Ej: manzana" oninput="updateItemPreview()">
+      </div>
+      <div class="field">
+        <label>Límite HI (kg)</label>
+        <input type="number" id="ni-hi" step="0.001" min="0" placeholder="Ej: 1.000" oninput="updateItemPreview()">
+      </div>
+      <div class="field">
+        <label>Límite LO (kg)</label>
+        <input type="number" id="ni-lo" step="0.001" min="0" placeholder="Ej: 0.500" oninput="updateItemPreview()">
+      </div>
+      <div class="field">
+        <label>Área de almacenamiento (1–10)</label>
+        <input type="number" id="ni-slot" min="1" max="10" placeholder="Ej: 1" oninput="updateItemPreview()">
+      </div>
+      <div class="cmd-preview" id="item-preview"></div>
+      <br>
+      <button class="btn btn-primary" onclick="guardarItem()"><i class="ti ti-device-floppy"></i> Guardar ítem</button>
+      <button class="btn btn-secondary" onclick="showScreen('screen-items')">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- LOGS -->
+  <div class="screen" id="screen-logs">
+    <div class="content">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div class="section-label" style="margin-bottom:0;">Historial de pesajes</div>
+        <button class="export-btn" onclick="exportCSV()"><i class="ti ti-download"></i> Exportar CSV</button>
+      </div>
+      <div id="logs-list"></div>
+    </div>
+    <div class="nav">
+      <button class="nav-btn" onclick="showScreen('screen-home')"><i class="ti ti-home"></i>Inicio</button>
+      <button class="nav-btn" onclick="showScreen('screen-items')"><i class="ti ti-package"></i>Ítems</button>
+      <button class="nav-btn active" onclick="showScreen('screen-logs')"><i class="ti ti-clipboard-list"></i>Registro</button>
+      <button class="nav-btn" onclick="showScreen('screen-settings')"><i class="ti ti-settings"></i>Config</button>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="screen" id="screen-settings">
+    <div class="content">
+      <div class="section-label">Operario activo</div>
+      <div class="field">
+        <label>Nombre completo</label>
+        <input type="text" id="op-name" placeholder="Ej: Juan Pérez">
+      </div>
+      <div class="field">
+        <label>Código de 6 dígitos</label>
+        <input type="text" id="op-code" maxlength="6" inputmode="numeric" placeholder="000001" oninput="updateStaffPreview()">
+      </div>
+      <div class="cmd-preview" id="staff-preview"></div>
+      <br>
+      <button class="btn btn-primary" onclick="setOperario()"><i class="ti ti-user-check"></i> Registrar operario</button>
+
+      <div class="section-label" style="margin-top:24px;">Conexión Bluetooth</div>
+      <div class="card">
+        <div class="card-row">
+          <div>
+            <div class="card-title">Balanza JWN</div>
+            <div class="card-sub" id="bt-status-text">Desconectado</div>
+          </div>
+          <button class="btn btn-secondary" id="bt-btn" onclick="toggleBT()" style="width:auto; padding:10px 16px; margin:0; font-size:13px;">Conectar</button>
+        </div>
+      </div>
+      <p style="font-size:12px; color:#8e8e93; margin-bottom:24px;">Bluetooth requiere Chrome en Android. En iOS usa la app <b>WebBLE</b>.</p>
+
+      <div class="section-label">Zona de peligro</div>
+      <button class="btn btn-danger" onclick="clearAll()"><i class="ti ti-trash"></i> Borrar todos los datos</button>
+    </div>
+    <div class="nav">
+      <button class="nav-btn" onclick="showScreen('screen-home')"><i class="ti ti-home"></i>Inicio</button>
+      <button class="nav-btn" onclick="showScreen('screen-items')"><i class="ti ti-package"></i>Ítems</button>
+      <button class="nav-btn" onclick="showScreen('screen-logs')"><i class="ti ti-clipboard-list"></i>Registro</button>
+      <button class="nav-btn active" onclick="showScreen('screen-settings')"><i class="ti ti-settings"></i>Config</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+let state = {
+  operario: null,
+  items: [],
+  logs: [],
+  currentWeight: null,
+  selectedItem: null,
+  connected: false,
+  simulated: false,
+  btDevice: null,
+  btChar: null,
+  simInterval: null,
+  prevScreen: 'screen-home'
+};
+
+// ── Persistence ────────────────────────────────────────
+function load() {
+  try { state.items = JSON.parse(localStorage.getItem('jwn_items') || '[]'); } catch(e){}
+  try { state.logs  = JSON.parse(localStorage.getItem('jwn_logs')  || '[]'); } catch(e){}
+  try { state.operario = JSON.parse(localStorage.getItem('jwn_op') || 'null'); } catch(e){}
+}
+function save() {
+  localStorage.setItem('jwn_items', JSON.stringify(state.items));
+  localStorage.setItem('jwn_logs',  JSON.stringify(state.logs));
+  localStorage.setItem('jwn_op',    JSON.stringify(state.operario));
+}
+
+// ── Toast ──────────────────────────────────────────────
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ── Navigation ─────────────────────────────────────────
+const TITLES = {
+  'screen-home':     'Balanza JWN',
+  'screen-weigh':    'Nuevo pesaje',
+  'screen-items':    'Ítems',
+  'screen-new-item': 'Nuevo ítem',
+  'screen-logs':     'Registro',
+  'screen-settings': 'Configuración'
+};
+const BACK_SCREENS = ['screen-weigh', 'screen-new-item'];
+
+function showScreen(id) {
+  const prev = document.querySelector('.screen.active');
+  if(prev) state.prevScreen = prev.id;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById('topbar-title').textContent = TITLES[id] || 'Balanza JWN';
+  document.getElementById('topbar-back').style.display = BACK_SCREENS.includes(id) ? 'block' : 'none';
+  if(id === 'screen-items')    renderItems();
+  if(id === 'screen-logs')     renderLogs();
+  if(id === 'screen-weigh')    initWeighScreen();
+  renderOpAreas();
+  updateCountToday();
+}
+
+function goBack() {
+  const active = document.querySelector('.screen.active').id;
+  if(active === 'screen-new-item') showScreen('screen-items');
+  else showScreen('screen-home');
+}
+
+// ── Operator ───────────────────────────────────────────
+function renderOpAreas() {
+  const html = state.operario
+    ? `<div class="op-pill"><i class="ti ti-user"></i>${state.operario.name} · ${state.operario.code}</div>`
+    : `<div style="font-size:13px;color:#ff9500;margin-bottom:14px;">⚠ Sin operario — ve a Configuración</div>`;
+  ['op-area-home','op-area-weigh'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.innerHTML = html;
+  });
+}
+
+function setOperario() {
+  const name = document.getElementById('op-name').value.trim();
+  const code = document.getElementById('op-code').value.trim();
+  if(!name) { toast('Ingresa el nombre del operario'); return; }
+  if(!/^\d{6}$/.test(code)) { toast('El código debe ser exactamente 6 dígitos'); return; }
+  state.operario = { name, code };
+  save();
+  sendCommand(`{ F:"Staff", S:"${code}" }`);
+  renderOpAreas();
+  toast(`Operario "${name}" registrado`);
+}
+
+function updateStaffPreview() {
+  const code = document.getElementById('op-code').value.trim();
+  const el = document.getElementById('staff-preview');
+  if(/^\d{1,6}$/.test(code)) {
+    el.style.display = 'block';
+    el.textContent = `Comando: { F:"Staff", S:"${code.padStart(6,'0')}" }`;
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+// ── Items ──────────────────────────────────────────────
+function updateItemPreview() {
+  const name = document.getElementById('ni-name').value.trim();
+  const hi   = document.getElementById('ni-hi').value;
+  const lo   = document.getElementById('ni-lo').value;
+  const slot = document.getElementById('ni-slot').value;
+  const el   = document.getElementById('item-preview');
+  if(name && hi && lo && slot) {
+    el.style.display = 'block';
+    el.textContent = `{ F:"MISave", H:"${parseFloat(hi).toFixed(3)}", L:"${parseFloat(lo).toFixed(3)}", N:"${name}", S:"${slot}" }`;
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+function guardarItem() {
+  const name = document.getElementById('ni-name').value.trim().toLowerCase();
+  const hi   = parseFloat(document.getElementById('ni-hi').value);
+  const lo   = parseFloat(document.getElementById('ni-lo').value);
+  const slot = parseInt(document.getElementById('ni-slot').value);
+
+  if(!name)          { toast('Ingresa el nombre del ítem'); return; }
+  if(isNaN(hi)||isNaN(lo)) { toast('Ingresa los límites HI y LO'); return; }
+  if(lo >= hi)       { toast('LO debe ser menor que HI'); return; }
+  if(isNaN(slot)||slot<1||slot>10) { toast('El área debe ser entre 1 y 10'); return; }
+  if(state.items.some(i => i.slot === slot)) { toast(`El área ${slot} ya está ocupada`); return; }
+  if(state.items.some(i => i.name === name)) { toast(`Ya existe un ítem llamado "${name}"`); return; }
+
+  const hiStr = hi.toFixed(3);
+  const loStr = lo.toFixed(3);
+  const cmd = `{ F:"MISave", H:"${hiStr}", L:"${loStr}", N:"${name}", S:"${slot}" }`;
+  state.items.push({ name, hi: hiStr, lo: loStr, slot });
+  save();
+  sendCommand(cmd);
+
+  // Reset form
+  ['ni-name','ni-hi','ni-lo','ni-slot'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('item-preview').style.display = 'none';
+  toast(`Ítem "${name}" guardado`);
+  showScreen('screen-items');
+}
+
+function renderItems() {
+  const el = document.getElementById('items-list');
+  if(!state.items.length) {
+    el.innerHTML = '<div class="empty"><i class="ti ti-package"></i>Sin ítems aún.<br>Agrega uno para empezar.</div>';
+    return;
+  }
+  el.innerHTML = state.items.map((item, i) => `
+    <div class="card">
+      <div class="card-row">
+        <div>
+          <div class="card-title">${item.name}</div>
+          <div class="card-sub">HI: ${item.hi} kg &nbsp;·&nbsp; LO: ${item.lo} kg &nbsp;·&nbsp; Área ${item.slot}</div>
+        </div>
+        <button onclick="deleteItem(${i})" style="background:none;border:none;cursor:pointer;color:#8e8e93;font-size:20px;padding:4px;">
+          <i class="ti ti-trash"></i>
+        </button>
+      </div>
+    </div>`).join('');
+}
+
+function deleteItem(i) {
+  if(!confirm(`¿Eliminar "${state.items[i].name}"?`)) return;
+  state.items.splice(i, 1);
+  save();
+  renderItems();
+}
+
+// ── Weigh screen ───────────────────────────────────────
+function initWeighScreen() {
+  const sel = document.getElementById('weigh-select');
+  sel.innerHTML = '<option value="">— Selecciona un ítem —</option>';
+  state.items.forEach(item => {
+    const opt = document.createElement('option');
+    opt.value = item.name;
+    opt.textContent = `${item.name}  (HI: ${item.hi} / LO: ${item.lo})`;
+    sel.appendChild(opt);
+  });
+  state.selectedItem = null;
+  document.getElementById('weigh-limits').style.display = 'none';
+  document.getElementById('btn-registrar').disabled = true;
+  updateWeighDisplay(null);
+}
+
+function selectItem(name) {
+  if(!name) {
+    state.selectedItem = null;
+    document.getElementById('weigh-limits').style.display = 'none';
+    document.getElementById('btn-registrar').disabled = true;
+    document.getElementById('active-item-label').textContent = '—';
+    return;
+  }
+  const item = state.items.find(i => i.name === name);
+  if(!item) return;
+  state.selectedItem = item;
+  document.getElementById('weigh-limits').style.display = 'block';
+  document.getElementById('weigh-hi-val').textContent = item.hi + ' kg';
+  document.getElementById('weigh-lo-val').textContent = item.lo + ' kg';
+  document.getElementById('active-item-label').textContent = item.name;
+  document.getElementById('btn-registrar').disabled = false;
+  sendCommand(`{ F:"Search", N:"${name}" }`);
+  toast(`Ítem "${name}" cargado en balanza`);
+}
+
+// ── Weight logic ───────────────────────────────────────
+function getStatus(weight) {
+  if(!state.selectedItem || weight === null) return null;
+  const w  = parseFloat(weight);
+  const hi = parseFloat(state.selectedItem.hi);
+  const lo = parseFloat(state.selectedItem.lo);
+  if(w > hi) return 'hi';
+  if(w < lo) return 'lo';
+  return 'ok';
+}
+
+function updateWeightDisplayEl(displayId, valId, unitId, statusId, weight) {
+  const d = document.getElementById(displayId);
+  const v = document.getElementById(valId);
+  const u = document.getElementById(unitId);
+  const s = document.getElementById(statusId);
+  if(!d) return;
+  const status = weight !== null ? getStatus(weight) : null;
+  d.className = 'weight-display' + (status ? ' ' + status : '');
+  if(v) v.textContent = weight !== null ? weight : '—';
+  if(u) u.textContent = weight !== null ? 'kg' : '';
+  if(s) {
+    s.className = 'weight-status-label' + (status ? ' ' + status : '');
+    const labels = { ok: '✓ OK', hi: '▲ SOBRE HI', lo: '▼ BAJO LO' };
+    s.textContent = weight === null ? (state.connected ? 'Midiendo...' : 'Sin conexión') : (labels[status] || '—');
+  }
+}
+
+function updateWeight(weight) {
+  state.currentWeight = weight;
+  updateWeightDisplayEl('home-weight-display','home-weight-val','home-weight-unit','home-weight-status', weight);
+  updateWeightDisplayEl('weigh-weight-display','weigh-weight-val','weigh-weight-unit','weigh-weight-status', weight);
+}
+
+function updateWeighDisplay(weight) {
+  updateWeightDisplayEl('weigh-weight-display','weigh-weight-val','weigh-weight-unit','weigh-weight-status', weight);
+}
+
+// ── Register pesaje ────────────────────────────────────
+function registrarPesaje() {
+  if(!state.operario)     { toast('Registra un operario primero'); return; }
+  if(!state.selectedItem) { toast('Selecciona un ítem'); return; }
+  if(state.currentWeight === null) { toast('Esperando lectura de la balanza'); return; }
+
+  const now    = new Date();
+  const status = getStatus(state.currentWeight);
+  const entry  = {
+    id:       Date.now(),
+    date:     now.toLocaleDateString('es-PE'),
+    time:     now.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    operario: state.operario.name,
+    codigo:   state.operario.code,
+    item:     state.selectedItem.name,
+    hi:       state.selectedItem.hi,
+    lo:       state.selectedItem.lo,
+    weight:   state.currentWeight,
+    status:   status ? status.toUpperCase() : '—'
+  };
+  state.logs.unshift(entry);
+  if(state.logs.length > 1000) state.logs = state.logs.slice(0, 1000);
+  save();
+  updateCountToday();
+  toast(`Registrado: ${entry.item} · ${entry.weight} kg · ${entry.status}`);
+}
+
+// ── Logs ───────────────────────────────────────────────
+function renderLogs() {
+  const el = document.getElementById('logs-list');
+  if(!state.logs.length) {
+    el.innerHTML = '<div class="empty"><i class="ti ti-clipboard-list"></i>Sin registros aún.</div>';
+    return;
+  }
+  el.innerHTML = '<div class="card">' + state.logs.slice(0, 100).map(l => `
+    <div class="log-entry">
+      <div>
+        <div class="log-item">${l.item}</div>
+        <div class="log-meta">${l.operario} · ${l.date} ${l.time}</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="log-weight">${l.weight} kg</div>
+        <span class="badge badge-${(l.status||'ok').toLowerCase()}">${l.status}</span>
+      </div>
+    </div>`).join('') + '</div>';
+}
+
+function updateCountToday() {
+  const today = new Date().toLocaleDateString('es-PE');
+  const el = document.getElementById('count-today');
+  if(el) el.textContent = state.logs.filter(l => l.date === today).length;
+}
+
+// ── Export CSV ─────────────────────────────────────────
+function exportCSV() {
+  if(!state.logs.length) { toast('Sin registros para exportar'); return; }
+  const header = 'Fecha,Hora,Operario,Codigo,Item,HI,LO,Peso (kg),Resultado\n';
+  const rows = state.logs.map(l =>
+    `${l.date},${l.time},"${l.operario}",${l.codigo},"${l.item}",${l.hi},${l.lo},${l.weight},${l.status}`
+  ).join('\n');
+  const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `pesajes_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('CSV exportado');
+}
+
+// ── Bluetooth ──────────────────────────────────────────
+async function toggleBT() {
+  if(state.connected) {
+    disconnect();
+    return;
+  }
+  if(!navigator.bluetooth) {
+    toast('Web Bluetooth no disponible — activando simulación');
+    startSim();
+    return;
+  }
+  try {
+    toast('Buscando dispositivos...');
+    const device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [
+        '0000ffe0-0000-1000-8000-00805f9b34fb',
+        '00001101-0000-1000-8000-00805f9b34fb'
+      ]
+    });
+    const server  = await device.gatt.connect();
+    const service = await server.getPrimaryService('0000ffe0-0000-1000-8000-00805f9b34fb');
+    const char    = await service.getCharacteristic('0000ffe1-0000-1000-8000-00805f9b34fb');
+    await char.startNotifications();
+    char.addEventListener('characteristicvaluechanged', e => {
+      const text = new TextDecoder().decode(e.target.value);
+      // Formato: "  0.778 kg" o "0.778 kg"
+      const match = text.match(/(\d+\.\d{3})/);
+      if(match) updateWeight(match[1]);
+    });
+    state.btDevice = device;
+    state.btChar   = char;
+    state.connected = true;
+    state.simulated = false;
+    device.addEventListener('gattserverdisconnected', () => disconnect());
+    setBTUI(true, device.name || 'Balanza JWN');
+    toast('Conectado a ' + (device.name || 'balanza'));
+  } catch(e) {
+    if(e.name !== 'NotFoundError') {
+      toast('Error de conexión — activando simulación');
+      startSim();
+    }
+  }
+}
+
+function disconnect() {
+  if(state.btDevice && state.btDevice.gatt.connected) state.btDevice.gatt.disconnect();
+  clearInterval(state.simInterval);
+  state.connected = false;
+  state.simulated = false;
+  state.btChar    = null;
+  state.btDevice  = null;
+  setBTUI(false);
+  updateWeight(null);
+  toast('Desconectado');
+}
+
+function setBTUI(connected, name) {
+  document.getElementById('bt-btn').textContent = connected ? 'Desconectar' : 'Conectar';
+  document.getElementById('bt-status-text').textContent = connected ? `Conectado · ${name}` : 'Desconectado';
+  document.getElementById('status-dot').style.background = connected
+    ? (state.simulated ? '#fbbf24' : '#34c759')
+    : '#f87171';
+}
+
+function startSim() {
+  state.connected = true;
+  state.simulated = true;
+  setBTUI(true, 'Simulación');
+  document.getElementById('status-dot').style.background = '#fbbf24';
+  let base = 0.750;
+  state.simInterval = setInterval(() => {
+    base += (Math.random() - 0.48) * 0.015;
+    base = Math.max(0.050, Math.min(3.000, base));
+    updateWeight(base.toFixed(3));
+  }, 800);
+}
+
+async function sendCommand(cmd) {
+  console.log('CMD →', cmd);
+  if(!state.btChar) return;
+  try {
+    await state.btChar.writeValue(new TextEncoder().encode(cmd + '\r\n'));
+  } catch(e) {
+    console.error('Error enviando comando:', e);
+  }
+}
+
+// ── Danger zone ────────────────────────────────────────
+function clearAll() {
+  if(!confirm('¿Borrar TODOS los datos? No se puede deshacer.')) return;
+  state.items = []; state.logs = []; state.operario = null;
+  save();
+  renderOpAreas();
+  updateCountToday();
+  toast('Datos borrados');
+}
+
+// ── Service Worker ─────────────────────────────────────
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW error:', e));
+}
+
+// ── Init ───────────────────────────────────────────────
+load();
+renderOpAreas();
+updateCountToday();
+</script>
+</body>
+</html>
